@@ -2212,9 +2212,18 @@ try {
 } catch(e) {}
 // ==================== CARGA DESDE GOOGLE SHEETS ====================
 (async function loadFromSheets() {
-  if (!SHEETS_API_URL) { renderProducts(products); return; }
+  function paint() { renderProducts(currentFilter === 'todos' ? products : products.filter(p => p.category === currentFilter)); }
   try {
-    const res = await fetch(SHEETS_API_URL);
+    var cached = JSON.parse(localStorage.getItem('sefira_sheets_cache') || 'null');
+    if (Array.isArray(cached) && cached.length > 0) products = cached;
+  } catch(e) {}
+  paint();
+  if (!SHEETS_API_URL) return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const res = await fetch(SHEETS_API_URL, { signal: ctrl.signal });
+    clearTimeout(timer);
     const data = await res.json();
     if (Array.isArray(data) && data.length > 0) {
       products = data.map(p => ({
@@ -2230,9 +2239,10 @@ try {
         sizes: Array.isArray(p.tallas) ? p.tallas : (p.sizes || []),
         image: p.imagen || p.image || ''
       }));
+      try { localStorage.setItem('sefira_sheets_cache', JSON.stringify(products)); } catch(e) {}
+      paint();
     }
-  } catch(e) { /* fallback a datos hardcodeados */ }
-  renderProducts(products);
+  } catch(e) { /* se queda con lo que ya se mostró */ }
 })();
 </script>
 
